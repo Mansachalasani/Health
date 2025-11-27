@@ -5,10 +5,9 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  Alert,
   TouchableOpacity,
 } from 'react-native'
-import { Text, Button, ActivityIndicator } from 'react-native-paper'
+import { Text, ActivityIndicator } from 'react-native-paper'
 import { MaterialIcons } from '@expo/vector-icons'
 import { SafeAreaView } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
@@ -78,7 +77,8 @@ const DoctorAIChatRoomScreen: React.FC = () => {
   const scrollViewRef = useRef<ScrollView>(null)
 
   const doctor = userProfile as FieldDoctor
-  const chatSessionId=useLocalSearchParams().sessionId as string
+  const chatSessionId = useLocalSearchParams().sessionId as string
+
   // Generate a unique session ID for doctor-patient consultation
   const generateSessionId = (patientId?: string): string => {
     const timestamp = Date.now()
@@ -87,12 +87,25 @@ const DoctorAIChatRoomScreen: React.FC = () => {
     return `doctor_session_${doctor?.id}_${pid}_${timestamp}_${randomPart}`
   }
 
+  // Helper: detect the hidden auto-context message we DON'T want to show in UI
+  const isHiddenSystemContextMessage = (msg: ChatMessage) =>
+    msg.role === 'user' &&
+    typeof msg.message === 'string' &&
+    msg.message.startsWith(
+      "Hello! I'm providing you with patient information for diagnostic consultation:",
+    )
+
+  const filterVisibleMessages = (msgs: ChatMessage[]) =>
+    (msgs || []).filter((m) => !isHiddenSystemContextMessage(m))
+
   useEffect(() => {
-    if(chatSessionId){
-      console.log(chatSessionId,'sedf')
-   loadChatHistory(chatSessionId).then(()=>{setCurrentSessionId(chatSessionId);setInitialLoading(false)})
-    }
-    else{
+    if (chatSessionId) {
+      console.log(chatSessionId, 'sedf')
+      loadChatHistory(chatSessionId).then(() => {
+        setCurrentSessionId(chatSessionId)
+        setInitialLoading(false)
+      })
+    } else {
       initializeChat()
     }
   }, [])
@@ -107,23 +120,96 @@ const DoctorAIChatRoomScreen: React.FC = () => {
     try {
       // Parse vital data from params if provided
       let vitals: VitalData | null = null
+
       if (params.vitals) {
         vitals = JSON.parse(decodeURIComponent(params.vitals))
+        console.log('[Doctor AI] initializeChat: raw vitals from params:', vitals)
+
+        // If we have a visitId but no patient_id, fetch the visit to populate it
+        if (vitals.visitId && !vitals.patient_id) {
+          console.log(
+            '[Doctor AI] initializeChat: vitals missing patient_id, fetching visit from Supabase',
+          )
+
+          const { data: visit, error: visitError } = await supabase
+            .from('visits')
+            .select(
+              `
+              id,
+              patient_id,
+              weight,
+              height,
+              systolic_bp,
+              diastolic_bp,
+              heart_rate,
+              temperature,
+              blood_sugar,
+              oxygen_saturation,
+              respiratory_rate,
+              symptoms
+            `,
+            )
+            .eq('id', vitals.visitId)
+            .single()
+
+          if (visitError) {
+            console.error(
+              '[Doctor AI] initializeChat: error fetching visit to populate vitals:',
+              visitError,
+            )
+          } else if (visit) {
+            console.log(
+              '[Doctor AI] initializeChat: fetched visit to populate vitals with patient_id and vitals',
+            )
+
+            vitals = {
+              ...vitals,
+              patient_id: vitals.patient_id ?? visit.patient_id,
+              weight: vitals.weight ?? visit.weight,
+              height: vitals.height ?? visit.height,
+              systolic_bp: vitals.systolic_bp ?? visit.systolic_bp,
+              diastolic_bp: vitals.diastolic_bp ?? visit.diastolic_bp,
+              heart_rate: vitals.heart_rate ?? visit.heart_rate,
+              temperature: vitals.temperature ?? visit.temperature,
+              blood_sugar: vitals.blood_sugar ?? visit.blood_sugar,
+              oxygen_saturation:
+                vitals.oxygen_saturation ?? visit.oxygen_saturation,
+              respiratory_rate:
+                vitals.respiratory_rate ?? visit.respiratory_rate,
+              symptoms: vitals.symptoms ?? visit.symptoms,
+            }
+          }
+        }
+
         setVitalData(vitals)
       }
 
       // Generate session ID when component mounts
       const sessionId = generateSessionId(vitals?.patient_id)
-      console.log(vitals,'vitals')
-      const {data,error}=await supabase.from('visits').update({ chat_session_id: sessionId }).eq('id', vitals?.visitId)
+      console.log('[Doctor AI] initializeChat: final vitals used:', vitals)
+      console.log('[Doctor AI] initializeChat: generated sessionId:', sessionId)
+
+      const { error } = await supabase
+        .from('visits')
+        .update({ chat_session_id: sessionId })
+        .eq('id', vitals?.visitId)
+
+      if (error) {
+        console.error(
+          '[Doctor AI] Error updating visit with chat_session_id in initializeChat:',
+          error,
+        )
+      }
+
       setCurrentSessionId(sessionId)
       console.log('Initial doctor session ID:', sessionId)
 
-      // If we have vital data, send context to AI automatically
-      if (vitals) {
-        await sendContextToAI(vitals, sessionId)
-      } else {
-        // No vitals, show basic welcome message
+      // ⭐ IMPORTANT CHANGE:
+      // Do NOT auto-send vitals/context to the AI.
+      // Just leave messages empty so the welcome + quick buttons UI shows,
+      // and the first AI call only happens when the doctor actually asks something.
+      if (!vitals) {
+        // If there are no vitals at all, keep the original welcome bubble
         const welcomeMessage: ChatMessage = {
           id: 'welcome',
           patient_id: '',
@@ -133,6 +219,9 @@ const DoctorAIChatRoomScreen: React.FC = () => {
           timestamp: new Date().toISOString(),
         }
         setMessages([welcomeMessage])
+      } else {
+        // With vitals: show the empty welcome screen + quick question chips
+        setMessages([])
       }
     } catch (error) {
       console.error('Error initializing doctor chat:', error)
@@ -145,7 +234,18 @@ const DoctorAIChatRoomScreen: React.FC = () => {
   const sendContextToAI = async (vitals: VitalData, sessionId: string) => {
     setLoading(true)
     try {
-      // Create context message
+      if (!vitals?.patient_id) {
+        console.error('[Doctor AI] sendContextToAI: Missing vitals.patient_id', {
+          vitals,
+          sessionId,
+        })
+        showToast.error(
+          'Missing patient ID for AI consultation. Please reopen this visit and try again.',
+        )
+        setLoading(false)
+        return
+      }
+
       const contextMessage = createContextMessage(vitals)
       const initialMessage = `Hello! I'm providing you with patient information for diagnostic consultation:
 
@@ -153,18 +253,15 @@ ${contextMessage}
 
 Please analyze this data and provide initial diagnostic insights, potential concerns, and recommendations for next steps.`
 
-      // Add context message to local state
-      const contextChatMessage: ChatMessage = {
-        id: `context-${Date.now()}`,
-        patient_id: vitals?.patient_id || '',
-        session_id: sessionId,
-        role: 'user',
-        message: initialMessage,
-        timestamp: new Date().toISOString(),
-      }
-      setMessages([contextChatMessage])
+      console.log('[Doctor AI] Sending context to gemini-chat with payload:', {
+        doctorId: doctor?.id,
+        patientId: vitals.patient_id,
+        hasMessage: !!initialMessage,
+        sessionId,
+      })
 
-      // Send to AI
+      // NOTE: we no longer show this context message in UI
+
       const response = await fetch(
         `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/gemini-chat`,
         {
@@ -190,6 +287,19 @@ Please analyze this data and provide initial diagnostic insights, potential conc
       )
 
       if (!response.ok) {
+        let errorText = ''
+        try {
+          errorText = await response.text()
+        } catch (e) {
+          console.error('[Doctor AI] Failed to read error response text:', e)
+        }
+
+        console.error('[Doctor AI] gemini-chat context error:', {
+          status: response.status,
+          statusText: response.statusText,
+          body: errorText,
+        })
+
         throw new Error('Failed to get AI response')
       }
 
@@ -197,10 +307,9 @@ Please analyze this data and provide initial diagnostic insights, potential conc
       console.log('AI context response:', data)
 
       if (data.success) {
-        // Poll for the AI response with multiple attempts
         let attempts = 0
         const maxAttempts = 5
-        const pollInterval = 1500 // 1.5 seconds between attempts
+        const pollInterval = 1500
 
         const pollForResponse = async () => {
           attempts++
@@ -218,17 +327,16 @@ Please analyze this data and provide initial diagnostic insights, potential conc
               return
             }
 
-            // Check if we have AI response (more than just the context message)
-            const aiMessages = chatData?.filter((msg) => msg.role === 'ai') || []
+            const visible = filterVisibleMessages(chatData || [])
+            const aiMessages = visible.filter((msg) => msg.role === 'ai')
 
             if (aiMessages.length > 0) {
               console.log('AI response found, updating messages')
-              setMessages(chatData || [])
+              setMessages(visible)
               setLoading(false)
               return
             }
 
-            // Continue polling if no AI response yet and we haven't exceeded max attempts
             if (attempts < maxAttempts) {
               setTimeout(pollForResponse, pollInterval)
             } else {
@@ -241,14 +349,12 @@ Please analyze this data and provide initial diagnostic insights, potential conc
           }
         }
 
-        // Start polling after initial delay
         setTimeout(pollForResponse, pollInterval)
       } else {
         throw new Error(data.error || 'Failed to get AI response')
       }
     } catch (error) {
       console.error('Error sending context to AI:', error)
-      // Fallback to welcome message if API fails
       const welcomeMessage: ChatMessage = {
         id: 'welcome-fallback',
         patient_id: vitals?.patient_id || '',
@@ -263,8 +369,7 @@ Please analyze this data and provide initial diagnostic insights, potential conc
   }
 
   const loadChatHistory = async (sessionId?: string) => {
-    // if (!doctor) return
-    console.log(sessionId,'sdf')
+    console.log(sessionId, 'sdf')
     const targetSessionId = sessionId || currentSessionId
     if (!targetSessionId) return
 
@@ -278,8 +383,9 @@ Please analyze this data and provide initial diagnostic insights, potential conc
       if (error) {
         console.error('Error loading doctor chat history:', error)
       } else {
-        setMessages(data || [])
-        console.log('Loaded chat history:', data?.length, 'messages')
+        const visible = filterVisibleMessages(data || [])
+        setMessages(visible)
+        console.log('Loaded chat history (visible messages):', visible?.length)
       }
     } catch (error) {
       console.error('Error loading doctor chat history:', error)
@@ -353,7 +459,6 @@ Please analyze this data and provide initial diagnostic insights, potential conc
     setLoading(true)
 
     try {
-      // Add user message to local state immediately
       const tempUserMessage: ChatMessage = {
         id: `temp-${Date.now()}`,
         patient_id: vitalData?.patient_id || '',
@@ -364,15 +469,34 @@ Please analyze this data and provide initial diagnostic insights, potential conc
       }
       setMessages((prev) => [...prev, tempUserMessage])
 
-      // Get conversation history for context
+      if (!vitalData?.patient_id) {
+        console.error('[Doctor AI] sendMessage: Missing vitalData.patient_id', {
+          vitalData,
+          currentSessionId,
+        })
+        showToast.error(
+          'Missing patient ID for this session. Please start the AI chat from a patient visit.',
+        )
+        setMessages((prev) => prev.filter((msg) => !msg.id.startsWith('temp-')))
+        setLoading(false)
+        return
+      }
+
       const conversationHistory = messages.map((msg) => ({
         role: msg.role,
         message: msg.message,
         timestamp: msg.timestamp,
       }))
 
-      // Call AI chat function with doctor and patient context
       console.log('Sending doctor message with session ID:', currentSessionId)
+      console.log('[Doctor AI] Sending doctor message to gemini-chat:', {
+        doctorId: doctor.id,
+        patientId: vitalData.patient_id,
+        sessionId: currentSessionId,
+        visitId: vitalData.visitId || null,
+        conversationHistoryLength: conversationHistory.length,
+      })
+
       const response = await fetch(
         `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/gemini-chat`,
         {
@@ -383,7 +507,7 @@ Please analyze this data and provide initial diagnostic insights, potential conc
           },
           body: JSON.stringify({
             doctorId: doctor.id,
-            patientId: vitalData?.patient_id || null,
+            patientId: vitalData.patient_id || null,
             message: userMessage,
             conversationHistory,
             sessionId: currentSessionId,
@@ -399,6 +523,19 @@ Please analyze this data and provide initial diagnostic insights, potential conc
       )
 
       if (!response.ok) {
+        let errorText = ''
+        try {
+          errorText = await response.text()
+        } catch (e) {
+          console.error('[Doctor AI] Failed to read error response text (sendMessage):', e)
+        }
+
+        console.error('[Doctor AI] gemini-chat sendMessage error:', {
+          status: response.status,
+          statusText: response.statusText,
+          body: errorText,
+        })
+
         throw new Error('Failed to get AI response')
       }
 
@@ -406,7 +543,6 @@ Please analyze this data and provide initial diagnostic insights, potential conc
       console.log('Doctor AI response:', data)
 
       if (data.success) {
-        // Poll for the AI response with multiple attempts
         let attempts = 0
         const maxAttempts = 5
         const pollInterval = 1500
@@ -427,8 +563,8 @@ Please analyze this data and provide initial diagnostic insights, potential conc
               return
             }
 
-            // Find the latest AI message that's newer than our user message
-            const latestMessages = chatData || []
+            const latestMessages = filterVisibleMessages(chatData || [])
+
             const userMessageIndex = latestMessages.findIndex(
               (msg) => msg.message === userMessage && msg.role === 'user',
             )
@@ -443,7 +579,6 @@ Please analyze this data and provide initial diagnostic insights, potential conc
               return
             }
 
-            // Continue polling if no new AI response yet
             if (attempts < maxAttempts) {
               setTimeout(pollForResponse, pollInterval)
             } else {
@@ -456,7 +591,6 @@ Please analyze this data and provide initial diagnostic insights, potential conc
           }
         }
 
-        // Start polling after initial delay
         setTimeout(pollForResponse, pollInterval)
       } else {
         throw new Error(data.error || 'Failed to get AI response')
@@ -465,7 +599,6 @@ Please analyze this data and provide initial diagnostic insights, potential conc
       console.error('Error sending doctor message:', error)
       showToast.error('Failed to send message. Please try again.')
 
-      // Remove the temporary user message on error
       setMessages((prev) => prev.filter((msg) => !msg.id.startsWith('temp-')))
       setLoading(false)
     }
@@ -491,7 +624,7 @@ Please analyze this data and provide initial diagnostic insights, potential conc
     const vitals = []
 
     if (vitalData.systolic_bp && vitalData.diastolic_bp) {
-      const isHigh = vitalData.systolic_bp > 140 || vitalData.diastolic_bp > 90
+      const isHigh = vitals.systolic_bp > 140 || vitals.diastolic_bp > 90
       vitals.push({
         label: `BP: ${vitalData.systolic_bp}/${vitalData.diastolic_bp}`,
         alert: isHigh,
@@ -525,7 +658,7 @@ Please analyze this data and provide initial diagnostic insights, potential conc
     return vitals.length > 0 ? (
       <View style={styles.vitalChipsContainer}>
         <View style={styles.patientInfo}>
-          <MaterialIcons name="person" size={16} color="#4285F4" />
+          <MaterialIcons name="person" size={16} />
           <Text style={styles.patientName}>
             {vitalData.patient_name || 'Unknown Patient'}
           </Text>
@@ -543,7 +676,9 @@ Please analyze this data and provide initial diagnostic insights, potential conc
     ) : null
   }
 
+  // Quick question buttons (doctor version)
   const suggestedQuestions = [
+    "How are this patient's recent vitals?",
     "What's the most likely diagnosis?",
     'What tests should I order?',
     'Any red flags to watch for?',
@@ -555,7 +690,7 @@ Please analyze this data and provide initial diagnostic insights, potential conc
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#4285F4" />
+          <ActivityIndicator size="large" />
           <Text style={styles.loadingText}>Initializing diagnostic session...</Text>
         </View>
       </SafeAreaView>
@@ -574,11 +709,11 @@ Please analyze this data and provide initial diagnostic insights, potential conc
             <MaterialIcons name="arrow-back" size={24} color="#333333" />
           </TouchableOpacity>
           <View style={styles.headerContent}>
-            <MaterialIcons name="psychology" size={24} color="#4285F4" />
+            <MaterialIcons name="psychology" size={24} />
             <Text style={styles.headerText}>AI Diagnostic Assistant</Text>
           </View>
           <TouchableOpacity style={styles.newSessionButton} onPress={startNewSession}>
-            <MaterialIcons name="add" size={24} color="#4285F4" />
+            <MaterialIcons name="add" size={24} />
           </TouchableOpacity>
         </View>
 
@@ -595,7 +730,7 @@ Please analyze this data and provide initial diagnostic insights, potential conc
           {messages.length === 0 && !loading ? (
             <View style={styles.welcomeContainer}>
               <View style={styles.welcomeIcon}>
-                <MaterialIcons name="psychology" size={48} color="#4285F4" />
+                <MaterialIcons name="psychology" size={48} />
               </View>
               <Text style={styles.welcomeText}>AI Diagnostic Assistant Ready</Text>
               <Text style={styles.welcomeSubText}>
@@ -620,7 +755,7 @@ Please analyze this data and provide initial diagnostic insights, potential conc
             </View>
           ) : messages.length === 0 && loading ? (
             <View style={styles.initialLoadingContainer}>
-              <ActivityIndicator size="large" color="#4285F4" />
+              <ActivityIndicator size="large" />
               <Text style={styles.initialLoadingText}>Sending patient data to AI...</Text>
             </View>
           ) : (
@@ -636,7 +771,7 @@ Please analyze this data and provide initial diagnostic insights, potential conc
           {loading && (
             <View style={styles.loadingMessage}>
               <View style={styles.typingBubble}>
-                <ActivityIndicator size="small" color="#4285F4" />
+                <ActivityIndicator size="small" />
                 <Text style={styles.typingText}>AI is analyzing patient data...</Text>
               </View>
             </View>

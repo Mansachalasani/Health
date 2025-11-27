@@ -1259,7 +1259,7 @@ const PatientProfileScreen: React.FC = () => {
 
 
               <CleanTextInput
-                label="Search patients"
+                label="Search Organizations "
                 onChangeText={(query) => {
                   setSearchQuery(query)
                   searchProviders(query)

@@ -89,7 +89,6 @@ function UnitDropdown<T extends string>({
 
         {isOpen ? (
           <>
-            
             <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpenKey(null)} />
             <View style={styles.dropdownList}>
               {options.map(o => {
@@ -224,7 +223,6 @@ const PatientDetailsWrapper: React.FC<PatientDetailsWrapperProps> = ({
       minute: "2-digit",
     });
 
-  
   const getVitalChips = (visit: Visit) => {
     const vitals: { label: string; unit?: string; alert?: boolean }[] = [];
     if (visit.weight != null) {
@@ -404,14 +402,20 @@ const PatientDetailsWrapper: React.FC<PatientDetailsWrapperProps> = ({
             })()}
           </Text>
         </View>
-        {
-          visit.chat_session_id?(<>
-          <TouchableOpacity onPress={()=>{router.push(`/doctor/ai-chat-room?sessionId=${visit.chat_session_id}`)}}  style={styles.editButton}>
-            <MaterialIcons name="chat" size={20} color="#4285F4" />
-          </TouchableOpacity>
-
-          </>):null
-        }
+        {visit.chat_session_id ? (
+          <>
+            <TouchableOpacity
+              onPress={() => {
+                router.push(
+                  `/doctor/ai-chat-room?sessionId=${visit.chat_session_id}`,
+                );
+              }}
+              style={styles.editButton}
+            >
+              <MaterialIcons name="chat" size={20} color="#4285F4" />
+            </TouchableOpacity>
+          </>
+        ) : null}
         {visit.doctor_id ? (
           <TouchableOpacity
             style={styles.editButton}
@@ -422,7 +426,6 @@ const PatientDetailsWrapper: React.FC<PatientDetailsWrapperProps> = ({
         ) : null}
       </View>
 
-      
       {(visit as any).field_doctors ? (
         <View style={styles.doctorInfo}>
           <View style={styles.doctorIcon}>
@@ -527,7 +530,10 @@ const PatientDetailsWrapper: React.FC<PatientDetailsWrapperProps> = ({
       <View style={styles.tabContainer}>
         <TouchableOpacity
           style={[styles.tab, historyTab === "doctor" && styles.activeTab]}
-          onPress={() => { setHistoryTab("doctor"); setOpenKey(null); }}
+          onPress={() => {
+            setHistoryTab("doctor");
+            setOpenKey(null);
+          }}
         >
           <MaterialIcons
             name="local-hospital"
@@ -546,7 +552,10 @@ const PatientDetailsWrapper: React.FC<PatientDetailsWrapperProps> = ({
 
         <TouchableOpacity
           style={[styles.tab, historyTab === "ai" && styles.activeTab]}
-          onPress={() => { setHistoryTab("ai"); setOpenKey(null); }}
+          onPress={() => {
+            setHistoryTab("ai");
+            setOpenKey(null);
+          }}
         >
           <MaterialIcons
             name="psychology"
@@ -569,21 +578,18 @@ const PatientDetailsWrapper: React.FC<PatientDetailsWrapperProps> = ({
       <>
         <TabHeader />
 
-       
-
-     
         {historyTab === "doctor" ? (
           <>
-            <Button style={{alignSelf:'flex-end'}} onPress={() => setUnitsModal(true)}>
+            <Button style={{ alignSelf: "flex-end" }} onPress={() => setUnitsModal(true)}>
               <MaterialIcons name="menu" size={25} color="#4285F4" />
             </Button>
-            <Modal 
+            <Modal
               visible={unitsModal}
               transparent={true}
               animationType="fade"
               onRequestClose={() => setUnitsModal(false)}
             >
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.modalOverlay}
                 activeOpacity={1}
                 onPress={() => setUnitsModal(false)}
@@ -591,7 +597,7 @@ const PatientDetailsWrapper: React.FC<PatientDetailsWrapperProps> = ({
                 <View style={styles.modalContainer}>
                   <View style={styles.modalHeader}>
                     <Text style={styles.modalTitle}>Unit Settings</Text>
-                    <TouchableOpacity 
+                    <TouchableOpacity
                       style={styles.modalCloseButton}
                       onPress={() => setUnitsModal(false)}
                     >
@@ -717,9 +723,102 @@ const PatientDetailsWrapper: React.FC<PatientDetailsWrapperProps> = ({
     );
   };
 
+  // helper for text fields
+  const display = (val?: string | null) =>
+    val && String(val).trim().length > 0 ? String(val) : "Not recorded";
+
   const renderProfile = () => (
     <ScrollView contentContainerStyle={styles.profileScrollContent}>
-      <View style={styles.profileBlock} />
+      <View style={styles.profileBlock}>
+        {/* DEMOGRAPHICS */}
+        <View style={styles.profileCard}>
+          <Text style={styles.profileSectionTitle}>Demographics</Text>
+
+          <View style={styles.profileRow}>
+            <Text style={styles.profileLabel}>Name</Text>
+            <Text style={styles.profileValue}>{display(patient.name)}</Text>
+          </View>
+
+          <View style={styles.profileRow}>
+            <Text style={styles.profileLabel}>Age</Text>
+            <Text style={styles.profileValue}>
+              {patient.age != null ? `${patient.age} yrs` : "Not recorded"}
+            </Text>
+          </View>
+
+          <View style={styles.profileRow}>
+            <Text style={styles.profileLabel}>Gender</Text>
+            <Text style={styles.profileValue}>{display(patient.gender)}</Text>
+          </View>
+
+          <View style={styles.profileRow}>
+            <Text style={styles.profileLabel}>Phone</Text>
+            <Text style={styles.profileValue}>{display((patient as any).phone)}</Text>
+          </View>
+
+          <View style={styles.profileRow}>
+            <Text style={styles.profileLabel}>Email</Text>
+            <Text style={styles.profileValue}>{display((patient as any).email)}</Text>
+          </View>
+
+          <View style={styles.profileRow}>
+            <Text style={styles.profileLabel}>Address</Text>
+            <Text style={styles.profileValue}>{display((patient as any).address)}</Text>
+          </View>
+        </View>
+
+        {/* MEDICAL BACKGROUND */}
+        <View style={styles.profileCard}>
+          <Text style={styles.profileSectionTitle}>Medical Background</Text>
+
+          <View style={styles.profileRow}>
+            <Text style={styles.profileLabel}>Allergies</Text>
+            <Text style={styles.profileValue}>
+              {display((patient as any).allergies)}
+            </Text>
+          </View>
+
+          <View style={styles.profileRow}>
+            <Text style={styles.profileLabel}>Current Medications</Text>
+            <Text style={styles.profileValue}>
+              {display((patient as any).current_medications)}
+            </Text>
+          </View>
+
+          <View style={styles.profileRow}>
+            <Text style={styles.profileLabel}>Past Medical History</Text>
+            <Text style={styles.profileMultilineValue}>
+              {display((patient as any).medical_history)}
+            </Text>
+          </View>
+        </View>
+
+        {/* EMERGENCY CONTACT */}
+        <View style={styles.profileCard}>
+          <Text style={styles.profileSectionTitle}>Emergency Contact</Text>
+
+          <View style={styles.profileRow}>
+            <Text style={styles.profileLabel}>Name</Text>
+            <Text style={styles.profileValue}>
+              {display((patient as any).emergency_contact_name)}
+            </Text>
+          </View>
+
+          <View style={styles.profileRow}>
+            <Text style={styles.profileLabel}>Phone</Text>
+            <Text style={styles.profileValue}>
+              {display((patient as any).emergency_contact_phone)}
+            </Text>
+          </View>
+
+          <View style={styles.profileRow}>
+            <Text style={styles.profileLabel}>Relationship</Text>
+            <Text style={styles.profileValue}>
+              {display((patient as any).emergency_contact_relationship)}
+            </Text>
+          </View>
+        </View>
+      </View>
     </ScrollView>
   );
 
@@ -740,8 +839,8 @@ const PatientDetailsWrapper: React.FC<PatientDetailsWrapperProps> = ({
         {activeView === "trends"
           ? renderTrends()
           : activeView === "history"
-            ? renderHistory()
-            : renderProfile()}
+          ? renderHistory()
+          : renderProfile()}
       </ScrollView>
     </SafeAreaView>
   );
@@ -819,7 +918,6 @@ const styles = StyleSheet.create({
   },
   loadingText: { marginTop: 16, fontSize: 16, color: "#666666" },
 
-  
   unitPanel: {
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
@@ -848,7 +946,12 @@ const styles = StyleSheet.create({
     borderColor: "#E0E0E0",
   },
   dropdownButtonActive: { borderColor: "#4285F4" },
-  dropdownButtonText: { fontSize: 14, color: "#333", fontWeight: "600", marginRight: 2 },
+  dropdownButtonText: {
+    fontSize: 14,
+    color: "#333",
+    fontWeight: "600",
+    marginRight: 2,
+  },
   dropdownList: {
     position: "absolute",
     top: 36,
@@ -998,7 +1101,46 @@ const styles = StyleSheet.create({
   },
 
   profileScrollContent: { paddingBottom: 20 },
-  profileBlock: { gap: 20 },
+  profileBlock: {
+    gap: 20,
+  },
+  profileCard: {
+    backgroundColor: "#FAFAFA",
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: "#E8E8E8",
+  },
+  profileSectionTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#333333",
+    marginBottom: 12,
+  },
+  profileRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: 8,
+  },
+  profileLabel: {
+    fontSize: 14,
+    color: "#777777",
+    flex: 0.45,
+  },
+  profileValue: {
+    fontSize: 14,
+    color: "#333333",
+    flex: 0.55,
+    textAlign: "right",
+  },
+  profileMultilineValue: {
+    fontSize: 14,
+    color: "#333333",
+    marginTop: 4,
+    lineHeight: 20,
+    textAlign: "right",
+  },
 
   centered: {
     flex: 1,
@@ -1014,18 +1156,18 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "center",
+    alignItems: "center",
     paddingHorizontal: 20,
   },
   modalContainer: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     borderRadius: 16,
     maxWidth: 400,
-    width: '100%',
-    maxHeight: '80%',
-    shadowColor: '#000',
+    width: "100%",
+    maxHeight: "80%",
+    shadowColor: "#000",
     shadowOffset: {
       width: 0,
       height: 4,
@@ -1035,25 +1177,25 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#E8E8E8',
+    borderBottomColor: "#E8E8E8",
   },
   modalTitle: {
     fontSize: 18,
-    fontWeight: '600',
-    color: '#333333',
+    fontWeight: "600",
+    color: "#333333",
   },
   modalCloseButton: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F5F5F5',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "#F5F5F5",
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
 
