@@ -72,20 +72,20 @@ source .venv/bin/activate
 pip install -r requirements.txt
 
 ## Backend environment
-# Supabase
+## Supabase
 SUPABASE_URL=https://YOUR_PROJECT.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY
 
-# Server
+## Server
 PORT=8000
 NODE_ENV=development
 
-# AI Provider
+## AI Provider
 OPENAI_API_KEY=YOUR_OPENAI_KEY
 # or use Gemini
 GEMINI_API_KEY=YOUR_GEMINI_KEY
 
-# Security
+## Security
 JWT_SECRET=replace_with_a_long_random_secret
 CORS_ORIGINS=http://localhost:8081,http://localhost:3000
 
