@@ -19,6 +19,12 @@ When people feel unwell, they usually search random things online or delay care 
 - Optional offline-friendly usage (if enabled in your app logic)
 - Clear medical safety messaging and escalation guidance
 
+## Architecture
+<p align="center">
+  <img src="assets/1000091485.jpg" alt="Architecture" width="900">
+</p>
+
+
 ## Security & Compliance
 ### Healthcare Data Protection
 - HIPAA compliance considerations
