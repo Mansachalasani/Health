@@ -69,6 +69,7 @@ const DoctorAIChatRoomScreen: React.FC = () => {
   const router = useRouter()
   const params = useLocalSearchParams<{ vitals?: string }>()
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [freeAI, setFreeAI] = useState(false)
   const [inputText, setInputText] = useState('')
   const [loading, setLoading] = useState(false)
   const [initialLoading, setInitialLoading] = useState(true)
@@ -115,6 +116,16 @@ const DoctorAIChatRoomScreen: React.FC = () => {
       scrollToBottom()
     }
   }, [messages])
+
+  useEffect(() => {
+    const id = vitalData?.patient_id
+    if (!id || vitalData?.patient_name) return
+    let active = true
+    supabase.from('patients').select('name').eq('id', id).single().then(({ data }) => {
+      if (active && data?.name) setVitalData(v => v?.patient_id === id ? { ...v, patient_name: data.name } : v)
+    })
+    return () => { active = false }
+  }, [vitalData?.patient_id, vitalData?.patient_name])
 
   const initializeChat = async () => {
     try {
@@ -301,6 +312,8 @@ const DoctorAIChatRoomScreen: React.FC = () => {
           body: JSON.stringify({
             patientId: vitalData.patient_id || null,
             message: userMessage,
+            freeAI,
+            visitId: vitalData.visitId,
             sessionId: currentSessionId,
           }),
         },
@@ -442,7 +455,7 @@ const DoctorAIChatRoomScreen: React.FC = () => {
           </TouchableOpacity>
           <View style={styles.headerContent}>
             <MaterialIcons name="psychology" size={24} />
-            <Text style={styles.headerText}>AI Record Assistant</Text>
+            <Text style={styles.headerText}>AI Clinical Assistant</Text>
           </View>
           <TouchableOpacity style={styles.newSessionButton} onPress={startNewSession}>
             <MaterialIcons name="add" size={24} />
@@ -464,9 +477,9 @@ const DoctorAIChatRoomScreen: React.FC = () => {
               <View style={styles.welcomeIcon}>
                 <MaterialIcons name="psychology" size={48} />
               </View>
-              <Text style={styles.welcomeText}>AI Record Assistant Ready</Text>
+              <Text style={styles.welcomeText}>AI Clinical Assistant Ready</Text>
               <Text style={styles.welcomeSubText}>
-                Review saved visits and prepare follow-up questions. Check the original records before acting.
+                Ask about symptoms, possible causes or next steps. Verify clinical decisions independently.
               </Text>
 
               <View style={styles.suggestedContainer}>
@@ -510,13 +523,17 @@ const DoctorAIChatRoomScreen: React.FC = () => {
         </ScrollView>
 
         {/* Input Area */}
+              <TouchableOpacity accessibilityRole="switch" accessibilityState={{checked: freeAI}} onPress={() => setFreeAI(!freeAI)} style={{padding: 10}}>
+                <Text style={{color: "#155789", fontWeight: "600"}}>OpenRouter Free · {freeAI ? "On" : "Off"} · Tap to switch</Text>
+                <Text style={{fontSize: 12}}>Shares this question, recent chat and symptom categories with external AI. Fictional cases only.</Text>
+              </TouchableOpacity>
         <View style={styles.inputContainer}>
           <View style={styles.inputRow}>
             <CleanTextInput
               label=""
               value={inputText}
               onChangeText={setInputText}
-              placeholder="Ask about saved visits or readings…"
+              placeholder="Ask a clinical question…"
               multiline
               numberOfLines={3}
               style={styles.textInput}

@@ -33,6 +33,12 @@ const RoleSelectionScreen: React.FC = () => {
       description: 'Create organization, manage doctors, and oversee patient care',
       icon: 'business',
     },
+    {
+      id: 'admin',
+      title: 'Admin Portal',
+      description: 'Sign in to manage patients, doctors, and organizations',
+      icon: 'admin-panel-settings',
+    },
   ]
 
   return (
@@ -54,7 +60,7 @@ const RoleSelectionScreen: React.FC = () => {
             <TouchableOpacity
               key={role.id}
               style={styles.roleCard}
-              onPress={() => handleRoleSelect(role.id)}
+              onPress={role.id === "admin" ? handleLogin : () => handleRoleSelect(role.id)}
               activeOpacity={0.7}
             >
               <View style={styles.roleIcon}>

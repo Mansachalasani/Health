@@ -72,6 +72,7 @@ const ChatBubble: React.FC<ChatBubbleProps> = ({ message, isUser }) => {
 const PatientChatScreen: React.FC = () => {
   const { userProfile } = useAuth()
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [freeAI, setFreeAI] = useState(false)
   const [inputText, setInputText] = useState('')
   const [loading, setLoading] = useState(false)
   const [initialLoading, setInitialLoading] = useState(true)
@@ -240,6 +241,7 @@ const PatientChatScreen: React.FC = () => {
           },
           body: JSON.stringify({
             patientId: patient.id,
+            freeAI,
             message: userMessage,
             sessionId: currentSessionId,
           }),
@@ -465,6 +467,10 @@ const PatientChatScreen: React.FC = () => {
               </ScrollView>
 
               {/* Input Area */}
+              <TouchableOpacity accessibilityRole="switch" accessibilityState={{checked: freeAI}} onPress={() => setFreeAI(!freeAI)} style={{padding: 10}}>
+                <Text style={{color: "#155789", fontWeight: "600"}}>OpenRouter Free · {freeAI ? "On" : "Off"} · Tap to switch</Text>
+                <Text style={{fontSize: 12}}>Shares this question, recent chat and symptom categories with external AI. Fictional cases only.</Text>
+              </TouchableOpacity>
               <View style={styles.inputContainer}>
                 <TextInput
                   value={inputText}

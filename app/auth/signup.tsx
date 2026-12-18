@@ -1,3 +1,4 @@
+import {registrationError} from '../../lib/registrationError'
 import React, { useState } from 'react'
 import { View, StyleSheet, ScrollView, Dimensions, TouchableOpacity } from 'react-native'
 import { TextInput, Button, Text, SegmentedButtons } from 'react-native-paper'
@@ -28,6 +29,7 @@ const SignUpScreen: React.FC = () => {
 
 
   const [loading, setLoading] = useState(false)
+  const [problem,setProblem] = useState('')
   const [showPassword, setShowPassword] = useState(false)
 
   // Common fields
@@ -77,7 +79,7 @@ const SignUpScreen: React.FC = () => {
 
     // Email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(email)) {
+    if (!emailRegex.test(email.trim())) {
       showToast.validationError('Please enter a valid email address')
       return false
     }
@@ -147,6 +149,9 @@ const SignUpScreen: React.FC = () => {
   }
 
   const handleSignUp = async () => {
+    if (loading) return
+    setShowPassword(false)
+    setProblem('')
     if (!validateForm()) return
 
     setLoading(true)
@@ -183,52 +188,23 @@ const SignUpScreen: React.FC = () => {
       const finalOrgId = launchedByDoctor ? orgId : undefined
       const {error,data} = await registerMember(email.trim().toLowerCase(), password, userData, finalOrgId)
       if (error) {
-        console.error('Signup error:', error)
-
-        // Handle different types of errors with appropriate toasts
-        if (
-          error.message?.includes('User already registered') ||
-          error.message?.includes('email')
-        ) {
-          showToast.authError('Email is already registered or invalid')
-        } else if (error.message?.includes('password')) {
-          showToast.validationError('Password requirements not met')
-        } else if (error.message?.includes('duplicate')) {
-          showToast.error('An account with this information already exists')
-        } else if (
-          error.message?.includes('network') ||
-          error.message?.includes('connection') ||
-          error.message?.includes('fetch')
-        ) {
-          showToast.networkError()
-        } else {
-          showToast.error(error.message || 'Account creation failed')
-        }
-      } else {
-
-
-        // ⭐ Success flow - no need to sign out since user was never logged in
-        if (launchedByDoctor) {
-
-          const message = finalOrgId
-            ? 'Patient account created successfully and assigned to organization. They must confirm their email before signing in.'
-            : 'Patient account created successfully. They must confirm their email before signing in.'
-          showToast.success(
-            message,
-            'Account Created',
-            () => router.replace(returnTo || '/doctor'),
-          )
-        } else {
-          showToast.success(
-            'Check your email to confirm your account before signing in.',
-            'Welcome!',
-            () => router.push('/auth/login'),
-          )
-        }
+        setProblem(registrationError(error))
+        return
       }
+      setPassword('')
+      setConfirmPassword('')
+      if (data?.user?.identities?.length === 0) {
+        setProblem('Check your inbox for an earlier confirmation link. If you already confirmed your account, use Sign In.')
+        return
+      }
+      // Supabase returns a session when email confirmation is disabled.
+      const message = data?.session
+        ? (launchedByDoctor ? 'The patient can sign in now.' : 'You can sign in now.')
+        : 'Confirm the account by email before signing in.'
+      showToast.success(message, finalOrgId ? 'Account created and assigned to organization' : 'Account created')
+      router.replace(launchedByDoctor ? (returnTo || '/doctor') : '/auth/login')
     } catch (error) {
-      console.error('Unexpected signup error:', error)
-      showToast.networkError('An unexpected error occurred. Please try again.')
+      setProblem(registrationError(error instanceof Error ? error : {}))
     } finally {
       setLoading(false)
     }
@@ -305,6 +281,7 @@ const SignUpScreen: React.FC = () => {
           value={password}
           onChangeText={setPassword}
           placeholder="Enter password"
+          autoComplete="new-password"
           secureTextEntry={!showPassword}
           right={
             <TextInput.Icon
@@ -320,7 +297,8 @@ const SignUpScreen: React.FC = () => {
           value={confirmPassword}
           onChangeText={setConfirmPassword}
           placeholder="Confirm password"
-          secureTextEntry={!showPassword}
+          autoComplete="new-password"
+          secureTextEntry={true}
         />
 
         {/* Patient-specific fields */}
@@ -486,6 +464,12 @@ const SignUpScreen: React.FC = () => {
           </>
         )}
 
+        {!!problem && (
+          <View accessibilityRole="alert" style={{backgroundColor:'#fff1ed',padding:16,borderRadius:12,marginTop:16}}>
+            <Text style={{fontWeight:'700',color:'#832416',marginBottom:4}}>Sign-up needs attention</Text>
+            <Text style={{color:'#692b22',lineHeight:21}}>{problem}</Text>
+          </View>
+        )}
         <Button
           mode="contained"
           onPress={handleSignUp}
@@ -496,7 +480,7 @@ const SignUpScreen: React.FC = () => {
           buttonColor="#4285F4"
           textColor="#FFFFFF"
         >
-          {loading ? 'Creating Account...' : 'Continue'}
+          {loading ? 'Creating Account...' : 'Create Account'}
         </Button>
         {!launchedByDoctor && (
           <View style={styles.footer}>
