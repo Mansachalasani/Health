@@ -3,8 +3,6 @@
 import os, re, time, threading, uuid, json
 from pathlib import Path
 import guidance
-import hmac
-from flask import session, redirect
 import conversation
 import numpy as np
 import requests
@@ -23,46 +21,11 @@ key = os.environ["EXPO_PUBLIC_SUPABASE_ANON_KEY"]
 app = Flask(__name__, static_folder=None)
 app.config["MAX_CONTENT_LENGTH"] = 64000
 local_llm = os.getenv("HB_LOCAL_LLM", "0" if os.getenv("RENDER") else "1") == "1"
-demo_password = os.getenv("HB_DEMO_PASSWORD")
-if os.getenv("RENDER") and not demo_password:
-    raise RuntimeError("Render demo needs HB_DEMO_PASSWORD")
-if demo_password:
-    app.config.update(
-        SECRET_KEY=os.urandom(32),
-        SESSION_COOKIE_SECURE=True,
-        SESSION_COOKIE_HTTPONLY=True,
-        SESSION_COOKIE_SAMESITE="Lax",
-    )
 
 
 @app.get("/healthz")
 def health():
     return {"status": "ok"}
-
-
-@app.before_request
-def demo_access():
-    if not demo_password or request.path == "/healthz" or session.get("demo"):
-        return None
-    if request.path == "/demo-access" and request.method == "POST":
-        if hmac.compare_digest(
-            request.form.get("password", "").encode(), demo_password.encode()
-        ):
-            session["demo"] = True
-            return redirect("/", code=303)
-    if request.path.startswith("/api/"):
-        abort(401)
-    return (
-        """<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>HealthBridge AI | Private demo</title>
-    <style>body{font:17px system-ui;color:#183754;max-width:420px;margin:12vh auto;padding:24px}
-    input,button{box-sizing:border-box;width:100%;padding:14px;border:1px solid #acc0d0;border-radius:10px;font:inherit;margin:10px 0}
-    button{background:#1766cd;color:white;cursor:pointer}</style>
-    <h1>HealthBridge AI</h1><p>Private demo. Use fictional patient information only.</p>
-    <form method="post" action="/demo-access"><label>Demo access password<input type="password" name="password" required></label>
-    <button>Continue to HealthBridge</button></form>""",
-        401,
-    )
 
 
 settings = ort.SessionOptions()

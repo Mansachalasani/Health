@@ -17,8 +17,6 @@ services:
         value: 0.0.0.0
       - key: HB_LOCAL_LLM
         value: "0"
-      - key: HB_DEMO_PASSWORD
-        generateValue: true
       - key: EXPO_PUBLIC_SUPABASE_URL
         sync: false
       - key: EXPO_PUBLIC_SUPABASE_ANON_KEY
