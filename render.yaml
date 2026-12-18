@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: healthbridge-ai-demo
+    runtime: python
+    plan: free
+    branch: healthbridge-web-render
+    autoDeployTrigger: off
+    buildCommand: bash render-build.sh
+    startCommand: python web.py
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.14"
+      - key: NODE_VERSION
+        value: "22"
+      - key: HB_HOST
+        value: 0.0.0.0
+      - key: HB_LOCAL_LLM
+        value: "0"
+      - key: HB_DEMO_PASSWORD
+        generateValue: true
+      - key: EXPO_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: EXPO_PUBLIC_SUPABASE_ANON_KEY
+        sync: false
+      - key: HB_SYNTHETIC_OPENROUTER
+        value: "1"
+      - key: OPENROUTER_API_KEY
+        sync: false

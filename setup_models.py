@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 import hashlib, urllib.request
 
@@ -6,6 +7,8 @@ for line in Path("SHA256SUMS").read_text().splitlines():
     digest, name = line.split()
     f = Path(name)
     q = f.name.startswith("q")
+    if q and os.getenv("HB_LOCAL_LLM") == "0":
+        continue
     repo = (
         "onnx-community/Qwen2.5-0.5B-Instruct"
         if q

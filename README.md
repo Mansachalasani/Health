@@ -59,4 +59,8 @@ flowchart LR
 
 See [web acceptance checks](tests/README.md). TypeScript checks cover the web app. The older Deno functions, iOS and Android builds are outside this web release. A fresh schema does not recover paused-project data. The repository history may contain old configuration and demo credentials. Rotate any that were ever valid.
 
-The preview is private. No Render deployment is configured. The model footprint has not been validated against a free hosting memory limit. Keep the requested deployment gate closed until full registration, administration, offline behavior, model evaluation, load, privacy and independent release checks pass.
+## Render evaluation deployment
+
+The render.yaml Blueprint targets the healthbridge-web-render branch on the free Python service. Configure the two Expo public Supabase variables and supply the dedicated zero-limit OpenRouter key through Render secrets. Keep HB_DEMO_PASSWORD private. The generated password protects the web interface and chat API. Supabase has separate authentication and row-level security. Re-enable email verification, rotate demo credentials and review access before wider testing. Never use real patient records here.
+
+The free service keeps MiniLM and pgvector retrieval, disables the large local Qwen model and uses guided local answers if OpenRouter is off or unavailable. For a local deployment smoke test run PYTHONPATH=. python tests/render_smoke.py after building the web bundle. The readiness endpoint is /healthz. Auto-deploy is disabled. The model footprint has not been validated against a free hosting memory limit. Keep the requested deployment gate closed until full registration, administration, offline behavior, model evaluation, load, privacy and independent release checks pass.
