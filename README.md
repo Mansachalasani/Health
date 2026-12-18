@@ -1,109 +1,62 @@
-# DrAi (Health)
-An AI-powered healthcare assistant that helps users describe symptoms, organize health details, and get clear, structured guidance. It also keeps conversation history so users can continue later and optionally maintain a simple health log.
+# HealthBridge AI · Expo web
 
-## Why I built this
-When people feel unwell, they usually search random things online or delay care because they do not know how to explain what they are feeling. DrAi is meant to make that first step easier by asking the right follow-up questions, organizing details, and helping users prepare for a doctor visit, while always encouraging professional medical care when needed.
+This branch updates the Expo Router app from `Mansachalasani/Health` at `2be94c3`. The screens under `app/`, shared components, AuthContext and Supabase client are the application. A Python process serves the exported web bundle and provides a same-origin endpoint for record review. It has no independent account store or patient database.
 
-## What it does
-- Chat-based symptom intake and follow-ups (duration, severity, triggers, meds, history)
-- Structured responses focused on next steps and clarity
-- Conversation history so users can continue where they left off
-- Optional symptom and notes logging
-- Backend APIs to keep AI logic and safety rules centralized
-- Privacy-first setup with environment variables and secrets kept out of the repo
+**Evaluation only. Use synthetic data.** Never use the assistant to diagnose, prescribe or triage. Contact emergency services directly in an emergency. No clinical validation, compliance determination or production sign-off has been made.
 
-## Key features
-- Multi-turn chat flow for health questions
-- Follow-up questioning to reduce missing info
-- Session history and search-friendly structure
-- Optional offline-friendly usage (if enabled in your app logic)
-- Clear medical safety messaging and escalation guidance
+## Run the web application
 
-## Architecture
-<p align="center">
-  <img src="assets/1000091485.jpg" alt="Architecture" width="900">
-</p>
+Use Node 22 or 24, Python 3.12, and an x86-64 CPU with AVX2. Allow about 800 MiB for model downloads and several GiB of free memory. The frontend and API must be on the same origin.
 
+1. Start with a fresh Supabase project. Apply the SQL files in `supabase/migrations/` once in ascending filename order using the SQL editor. These files assume Supabase Auth, Storage and the extensions schema. The initial migration creates the private prescription bucket and policies. Do not run the historical root SQL file or deploy the legacy Edge Functions. They use a different schema and authentication model.
+2. Set the Supabase Auth site URL to the actual web origin, such as `http://localhost:3000`. Enable email confirmation. Copy `.env.example` to `.env` and fill in the project URL and **publishable** key. Never put a database password, secret or service-role key in Expo variables. Rebuild when the URL or key changes.
+3. From the repository root on Linux, run
 
-## Security & Compliance
-### Healthcare Data Protection
-- HIPAA compliance considerations
-- End-to-end encryption for sensitive data
-- User consent management
-- Data anonymization for analytics
-- Audit logging for all health data access
+```sh
+npm ci
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python setup_models.py
+npx tsc --noEmit
+npx expo export --platform web
+python web.py
+```
 
-### Authentication & Authorization
-- OAuth 2.0 with PKCE for secure token exchange
-- JWT tokens with automatic refresh
-- Role-based access control
-- Session validation on every API request
+Visit `http://localhost:3000`. The server defaults to loopback. Use `PORT` and `HB_HOST` for a private preview. Only expose it behind trusted access controls and HTTPS. Expo's development server alone does not provide the chat endpoint.
 
-### Privacy Features
-- No sensitive data logging in production
-- Environment variable protection
-- HTTPS enforcement in production
-- Input validation and sanitization
+## Accounts and access
 
+Use **Get Started** to create a patient, doctor or healthcare organization account. Confirm the email before signing in. Hosted Supabase email delivery depends on provider restrictions and quotas. Registration uses an isolated client so staff can register a member without replacing their own session. Public registration cannot create an application administrator. An authorized operator must provision that role separately. Role metadata is used only during creation, not as authorization for later API calls.
 
-## Tech stack
-Update this section to match your code if needed.
-- App: React Native (Expo), TypeScript
-- Backend: FastAPI or Node.js (Express)
-- Database: Supabase (PostgreSQL)
-- AI: OpenAI or Gemini (via backend)
-- Optional: pgvector or similar for memory and retrieval
+Patients manage organization consent from Profile. A clinic doctor can see patients who share their clinic. Removing access blocks subsequent chart and chat queries. This is organization-wide consent, not individual doctor assignment. Doctors registered independently get a personal organization. Organization administrators can assign doctors. Application administrators have broad read access to profiles and visits and can manage organizations and account status. Chats remain scoped to their author and the current patient. Do not use this access model for real patient records without a privacy review.
 
-## Quick start
+## Data flow
 
-### Prerequisites
-- Git
-- Node.js 18+ and npm
-- If your backend is Python: Python 3.10+ and pip/venv
-- A Supabase project (Postgres)
-- An AI provider API key (OpenAI or Gemini), depending on what your backend uses
-- iOS Simulator or Android Emulator (optional, if running mobile locally)
+```mermaid
+flowchart LR
+  W[Expo web] --> A[Supabase Auth]
+  W -->|User JWT| D[PostgREST + row security]
+  W -->|Private objects| B[Supabase Storage]
+  W -->|User JWT and question| C[POST /api/chat]
+  C -->|Same user JWT| D
+  D --> P[(PostgreSQL + pgvector)]
+  C --> M[MiniLM embeddings]
+  C --> L[Qwen2.5 Instruct]
+  W -->|Offline new visit| Q[IndexedDB queue]
+  Q -->|Reconnect under original account| D
+```
 
-## Install frontend dependencies
-- npm install
-- cd backend
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+- Auth inserts create `user_roles` and role-specific profiles. `org_user_mapping` links users and organizations. Visits reference patient and doctor profile IDs. Prescriptions reference patient IDs and private object paths. Chats store the author, patient, session, turn, time, source IDs and model metrics.
+- Offline capture applies to new patient and clinician entries from an already loaded form. A random UUID makes retries idempotent. IndexedDB stores AES-GCM ciphertext and a non-exportable browser key. This protects against casual inspection, not a compromised browser or same-origin script. No offline login or whole-chart caching. Edits require a connection.
+- The backend checks the caller's role and chart access before retrieval. It ignores client-supplied chart text. Urgent terms, medication/diagnosis requests and selected scope-override patterns take separate routes. Keyword checks are incomplete.
+- On chat, up to 20 unindexed visits for that patient are embedded with quantized MiniLM-L6-v2. Mean-pooled, normalized 384-dimensional vectors are stored in PostgreSQL. The update trigger invalidates changed vectors. The conditional indexing RPC checks the modification time. Large backlogs may take multiple queries.
+- The query uses up to two prior user turns from the same conversation for short inputs. Cosine retrieval returns four candidates. A 0.2 threshold and a latest-visit rule select up to three sources. Relevant profile fields can be included on request. The display separates quoted chart content from the generated question. Similarity is not medical confidence.
+- Qwen2.5-0.5B-Instruct runs locally via ONNX Runtime. It generates a short discussion question, with a constrained choice fallback if the candidate fails validation. If inference fails, only retrieved information is shown. No remote LLM API key is used. Model weights come from Hugging Face and are checksum verified. Requests and results are stored in Supabase. Use only synthetic records.
+- Chat writes both turns in one PostgREST batch. The AI row includes latency, retrieval scores, source links, route and generation method. A user with direct write access to their own chat rows can alter history. These records are not a tamper-proof audit log.
 
-## Backend environment
-## Supabase
-SUPABASE_URL=https://YOUR_PROJECT.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY
+## Verification and release limits
 
-## Server
-PORT=8000
-NODE_ENV=development
+See [web acceptance checks](tests/README.md). TypeScript checks cover the web app. The older Deno functions, iOS and Android builds are outside this web release. A fresh schema does not recover paused-project data. The repository history may contain old configuration and demo credentials. Rotate any that were ever valid.
 
-## AI Provider
-OPENAI_API_KEY=YOUR_OPENAI_KEY
-# or use Gemini
-GEMINI_API_KEY=YOUR_GEMINI_KEY
-
-## Security
-JWT_SECRET=replace_with_a_long_random_secret
-CORS_ORIGINS=http://localhost:8081,http://localhost:3000
-
-### Run the project
-## Frontend 
-- npm start - Start Expo development server
-- npm run ios - Run iOS simulator
-- npm run android - Run Android emulator
-- npm run web - Run web version
-- npm run build - Build for production
-
-## Backend:
-- npm run dev - Development with nodemon
-- npm run build - Compile TypeScript
-- npm start - Run production server
-- npm test - Run test suite
-
-## Link: https://drai-ovag.onrender.com/
-
-
-
+The preview is private. No Render deployment is configured. The model footprint has not been validated against a free hosting memory limit. Keep the requested deployment gate closed until full registration, administration, offline behavior, model evaluation, load, privacy and independent release checks pass.
