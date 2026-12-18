@@ -37,7 +37,7 @@ const PAGE_SIZE = 20;
 
 /** ---------- helpers (hoisted) ---------- */
 function locality(loc: any): string {
-  return loc?.locality || loc?.adminArea || loc?.city || loc?.region || '';
+  return loc?.locality || loc?.adminArea || loc?.city || loc?.region || loc?.name || '';
 }
 
 function formatWhen(iso?: string | null): string {
@@ -164,7 +164,7 @@ export default function VisitsScreen() {
 
   const applyRegion = (q: any) => {
     if (!region || region === 'All Regions') return q;
-    return q.filter('location->>locality', 'eq', region);
+    return q.filter('location->>name', 'eq', region);
   };
 
   const applyDateRange = (q: any) => {
@@ -194,6 +194,7 @@ export default function VisitsScreen() {
 
   const baseSelect = `
     id, created_at, visit_type, diagnosis, symptoms, location, patient_id,
+    notes:treatment_notes, treatment:prescribed_medications, field_doctors(name),
     patients:patient_id ( id, name, email, phone, age, gender )
   `;
 
@@ -213,6 +214,7 @@ export default function VisitsScreen() {
       }
       let rows = (data ?? []).map((row: any) => ({
         ...row,
+        doctor_name: row.field_doctors?.name ?? null,
         patients: Array.isArray(row.patients) ? row.patients[0] ?? null : row.patients ?? null,
       })) as VisitRow[];
 
@@ -318,7 +320,8 @@ export default function VisitsScreen() {
   // ---------- CSV share helpers ----------
   const escapeCsv = (v: any) => {
     if (v === null || v === undefined) return '';
-    const s = String(v);
+    const raw = String(v);
+    const s = /^\s*[=+@-]/.test(raw) ? "'"+raw : raw;
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
 
@@ -380,7 +383,7 @@ export default function VisitsScreen() {
         link.click();
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
-        console.log(`CSV file downloaded with ${selectedVisits.length} records`);
+
       } else {
         // Native fallback – share the CSV text
         await Share.share({

@@ -1,3 +1,4 @@
+import { useFocusEffect } from 'expo-router'
 import React, { useState, useEffect } from 'react'
 import { View, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, Pressable, Modal } from 'react-native'
 import { Text, FAB, ActivityIndicator, Button } from 'react-native-paper'
@@ -148,9 +149,12 @@ const PatientHistoryScreen: React.FC = () => {
 
   const [openKey, setOpenKey] = useState<string | null>(null)
 
-  useEffect(() => {
-    loadVisits()
-  }, [])
+  useFocusEffect(React.useCallback(()=>{
+    void loadVisits()
+    const refresh=()=>void loadVisits()
+    window.addEventListener('hb-synced',refresh)
+    return ()=>window.removeEventListener('hb-synced',refresh)
+  },[patient]))
 
   const loadVisits = async () => {
     if (!patient) return

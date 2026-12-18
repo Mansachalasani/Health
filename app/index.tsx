@@ -19,13 +19,13 @@ export default function index() {
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#1976D2" />
 
-      <LinearGradient colors={['#2196F3', '#1976D2', '#0D47A1']} style={styles.gradient}>
+      <LinearGradient colors={['#125F7E', '#114870', '#102F54']} style={styles.gradient}>
         {/* Header Section */}
         <View style={styles.header}>
           <View style={styles.logoContainer}>
             <MaterialIcons name="local-hospital" size={80} color="#FFFFFF" />
-            <Text style={styles.companyName}>Viatas</Text>
-            <Text style={styles.tagline}>Healthcare at Best</Text>
+            <Text style={styles.companyName}>HealthBridge AI</Text>
+            <Text style={styles.tagline}>Your health records and care team</Text>
           </View>
         </View>
 
@@ -34,23 +34,22 @@ export default function index() {
           <View style={styles.featuresContainer}>
             <View style={styles.feature}>
               <MaterialIcons name="health-and-safety" size={32} color="#E3F2FD" />
-              <Text style={styles.featureText}>Quality Healthcare</Text>
+              <Text style={styles.featureText}>Visit history</Text>
             </View>
 
             <View style={styles.feature}>
               <MaterialIcons name="psychology" size={32} color="#E3F2FD" />
-              <Text style={styles.featureText}>AI-Powered Insights</Text>
+              <Text style={styles.featureText}>AI record review</Text>
             </View>
 
             <View style={styles.feature}>
               <MaterialIcons name="people" size={32} color="#E3F2FD" />
-              <Text style={styles.featureText}>Expert Doctors</Text>
+              <Text style={styles.featureText}>Care teams</Text>
             </View>
           </View>
 
           <Text style={styles.subtitle}>
-            Your trusted partner in healthcare management, connecting patients with
-            professional medical care through innovative technology.
+            Track your vitals, find notes from past visits and choose who can access your records.
           </Text>
         </View>
 
@@ -77,7 +76,7 @@ export default function index() {
           </Button>
 
           <Text style={styles.footerText}>
-            Join thousands of patients and healthcare professionals
+            Private test workspace · Use fictional information only
           </Text>
         </View>
       </LinearGradient>
@@ -104,11 +103,11 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   companyName: {
-    fontSize: 48,
+    fontSize: 36,
     fontWeight: 'bold',
     color: '#FFFFFF',
     marginTop: 16,
-    letterSpacing: 2,
+    letterSpacing: -1,
     textShadowColor: 'rgba(0, 0, 0, 0.3)',
     textShadowOffset: { width: 2, height: 2 },
     textShadowRadius: 4,
@@ -121,6 +120,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   content: {
+    width:"100%", maxWidth:650, alignSelf:"center",
     flex: 1,
     paddingHorizontal: 32,
     justifyContent: 'center',
@@ -149,6 +149,7 @@ const styles = StyleSheet.create({
     fontWeight: '300',
   },
   buttonContainer: {
+    width:'100%', maxWidth:540, alignSelf:'center',
     paddingHorizontal: 32,
     paddingBottom: 40,
     alignItems: 'center',

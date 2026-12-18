@@ -32,7 +32,7 @@ const LoginScreen: React.FC = () => {
       }
 
       if (data?.user) {
-        console.log('Login successful, user:', data.user.email)
+
       }
     } catch (error) {
       console.error('Login error:', error)
@@ -65,7 +65,7 @@ const LoginScreen: React.FC = () => {
             <MaterialIcons name="local-hospital" size={48} color="#4285F4" />
           </View>
           <Text style={styles.welcomeTitle}>Welcome Back</Text>
-          <Text style={styles.welcomeSubtitle}>Sign in to your DrAi account</Text>
+          <Text style={styles.welcomeSubtitle}>Sign in to your HealthBridge AI account</Text>
         </View>
 
         <View style={styles.formSection}>
@@ -90,7 +90,7 @@ const LoginScreen: React.FC = () => {
               <TextInput.Icon
                 icon={showPassword ? 'eye-off' : 'eye'}
                 onPress={() => setShowPassword(!showPassword)}
-                iconColor="#999999"
+                color="#999999"
               />
             }
           />

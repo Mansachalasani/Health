@@ -16,10 +16,10 @@ export default function DoctorLayout() {
   useEffect(() => {
     if (!loading) {
       if (!user || !userRole) {
-        console.log('No user or role in doctor layout, redirecting to auth')
+
         router.replace('/auth')
       } else if (userRole.role !== 'field_doctor') {
-        console.log('User is not a doctor, redirecting based on role:', userRole.role)
+
         switch (userRole.role) {
           case 'patient':
             router.replace('/patient')

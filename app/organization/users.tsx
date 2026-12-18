@@ -1,3 +1,4 @@
+import { registerMember } from '../../lib/supabase'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { View, StyleSheet, FlatList, RefreshControl } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -132,14 +133,8 @@ export default function OrganizationUsersScreen() {
   }
 
   const callCreateUserFunction = async (userData: any, orgIdArg?: string) => {
-    const { data, error } = await supabase.functions.invoke('create-user', {
-      body: {
-        email: userData.email,
-        password: userData.password,
-        userData,
-        orgId: orgIdArg,
-      },
-    })
+    const {email,password,...profile} = userData
+    const {data,error} = await registerMember(email,password,profile,orgIdArg)
     if (error) throw error
     return data
   }

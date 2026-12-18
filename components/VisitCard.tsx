@@ -125,7 +125,7 @@ const VisitCard: React.FC<VisitCardProps> = ({
           <Divider style={styles.divider} />
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Vitals</Text>
-            <VitalSignsCard vitals={vitals} />
+            <VitalSignsCard visit={vitals} />
           </View>
 
           {/* Symptoms */}

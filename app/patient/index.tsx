@@ -11,7 +11,7 @@ import { MaterialIcons } from '@expo/vector-icons'
 import { SafeAreaView } from 'react-native'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase, Visit, Patient } from '../../lib/supabase'
-import { router } from 'expo-router'
+import { router, useFocusEffect } from 'expo-router'
 
 const PatientHomeScreen: React.FC = () => {
   const { user, userProfile } = useAuth()
@@ -21,10 +21,13 @@ const PatientHomeScreen: React.FC = () => {
 
   const patient = userProfile as Patient
 
-  useEffect(() => {
-    loadDashboardData()
-  }, [patient])
+  useFocusEffect(React.useCallback(() => { void loadDashboardData() }, [patient]))
 
+  useEffect(()=>{
+    const reload=()=>void loadDashboardData()
+    window.addEventListener('hb-synced',reload)
+    return ()=>window.removeEventListener('hb-synced',reload)
+  },[patient])
   const loadDashboardData = async () => {
     if (!patient) return
 
@@ -114,7 +117,7 @@ const PatientHomeScreen: React.FC = () => {
   }
 
   const renderVisitCard = (visit: Visit) => (
-    <TouchableOpacity key={visit.id} style={styles.visitCard} onPress={() => {}}>
+    <TouchableOpacity key={visit.id} style={styles.visitCard} onPress={() => router.push('/patient/history')}>
       {/* Visit Header */}
       <View style={styles.visitHeader}>
         <View style={styles.visitDateContainer}>

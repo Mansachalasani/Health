@@ -251,7 +251,7 @@ export default function AnalyticsDashboard() {
 
   const [topDiagnoses, setTopDiagnoses] = useState<{ key: string; count: number }[]>([]);
   const [topSymptoms, setTopSymptoms] = useState<{ key: string; count: number }[]>([]);
-  const [locationData, setLocationData] = useState<{ name: string; value: number; color: string }[]>([]);
+  const [locationData, setLocationData] = useState<{ name: string; fullName: string; value: number; color: string }[]>([]);
   const [regionsFromData, setRegionsFromData] = useState<string[]>(['All regions']);
   const [trendData, setTrendData] = useState<TrendDataPoint[]>([]);
 
@@ -699,7 +699,7 @@ export default function AnalyticsDashboard() {
                     cy={70}
                     outerRadius={50}
                     dataKey="value"
-                    label={({ percent }) => `${(percent * 100).toFixed(0)}%`}
+                    label={({ percent }) => `${((percent ?? 0) * 100).toFixed(0)}%`}
                     labelLine={false}
                   >
                     {visitTypeData.map((entry, index) => (
@@ -862,7 +862,7 @@ export default function AnalyticsDashboard() {
           onDismiss={() => setFiltersVisible(false)}
           contentContainerStyle={styles.filterModalContainer}
         >
-          <Surface style={styles.filterModalContent} elevation={8}>
+          <Surface style={styles.filterModalContent} elevation={5}>
             <View style={styles.filterModalHeader}>
               <Text style={styles.filterModalTitle}>Filters</Text>
               <IconButton
@@ -978,7 +978,7 @@ export default function AnalyticsDashboard() {
 
       {loading && (
         <View style={styles.loadingOverlay}>
-          <Surface style={styles.loadingCard} elevation={8}>
+          <Surface style={styles.loadingCard} elevation={5}>
             <ActivityIndicator size="large" color={COLORS.primary} />
             <Text style={styles.loadingText}>Loading Real Data...</Text>
           </Surface>

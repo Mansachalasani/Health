@@ -1,3 +1,5 @@
+import {syncVisits} from '../lib/visitQueue'
+import {showToast} from '../utils/toast'
 import React from 'react'
 import { Stack } from 'expo-router'
 import { Provider as PaperProvider } from 'react-native-paper'
@@ -21,7 +23,23 @@ const theme = {
 }
 
 function RootLayoutNav() {
-  const { loading } = useAuth()
+  const {user}=useAuth()
+  React.useEffect(()=>{
+    if(!user || typeof window==='undefined')return
+    const sync=()=>syncVisits(user.id).catch(()=>showToast.error('Sync pending','Check your connection and access before retrying.'))
+    const done=()=>showToast.success('Offline visit synced')
+    window.addEventListener('online',sync)
+    window.addEventListener('hb-pending',sync)
+    window.addEventListener('hb-synced',done)
+    const timer=setInterval(sync,60000)
+    sync()
+    return ()=>{
+      clearInterval(timer)
+      window.removeEventListener('online',sync)
+      window.removeEventListener('hb-pending',sync)
+      window.removeEventListener('hb-synced',done)
+    }
+  },[user?.id])
 
   // if (loading) {
   //   return <Loader isOpen={true} />

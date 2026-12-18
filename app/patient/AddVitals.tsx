@@ -1,3 +1,4 @@
+import {queueVisit} from '../../lib/visitQueue'
 import React, { useState } from 'react'
 import { View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native'
 import { Text, Button } from 'react-native-paper'
@@ -35,20 +36,14 @@ const fromMgdl = (mgdl: number, u: 'mg_dL'|'mmol_L') => (u === 'mg_dL' ? mgdl : 
 const fmt = (n: number, d = 2) => Number.isNaN(n) ? '' : n.toFixed(d).replace(/\.?0+$/, '')
 
 /** reverse-geocode fallback */
-async function reverseGeocodeName(lat: number, lon: number): Promise<string | null> {
-  try {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}`
-    const res = await fetch(url, { headers: { 'User-Agent': 'Hearta/1.0 (+app)' } })
-    const json = await res.json()
-    return json?.name || json?.display_name || null
-  } catch { return null }
-}
+
 
 
 const AddVitalsScreen: React.FC = () => {
-  const { userProfile } = useAuth()
+  const { user, userProfile } = useAuth()
   const router = useRouter()
   const patient = userProfile as Patient
+  const [includeLocation,setIncludeLocation] = useState(false)
   const [loading, setLoading] = useState(false)
 
   // values
@@ -112,6 +107,13 @@ const AddVitalsScreen: React.FC = () => {
   }
 
   const validateForm = () => {
+    const values = [weight,height,systolicBp,diastolicBp,heartRate,temperature,bloodSugar,oxygenSaturation,respiratoryRate]
+    if (values.some(v=>v && (!/^\d+(\.\d+)?$/.test(v.trim()) || Number(v)<=0)) ||
+      Number(oxygenSaturation)>100 || !!systolicBp!==!!diastolicBp ||
+      (systolicBp && Number(systolicBp)<=Number(diastolicBp))) {
+      showToast.validationError('Check positive numbers, oxygen up to 100%, and both blood pressure values.')
+      return false
+    }
     const hasVitals =
       weight || height || systolicBp || diastolicBp || heartRate || temperature || bloodSugar || oxygenSaturation || respiratoryRate
     const hasSymptoms = symptoms.trim()
@@ -126,11 +128,9 @@ const AddVitalsScreen: React.FC = () => {
     if (!validateForm()) return
     setLoading(true)
     try {
-      const loc = await getCurrentLocation()
-      let locName: string | null = loc?.name ?? null
-      if (!locName && loc?.lat && loc?.lon) {
-        locName = await reverseGeocodeName(loc.lat, loc.lon)
-      }
+      const loc = includeLocation ? await getCurrentLocation() : null
+      const locName = loc?.name ?? null
+
 
       // convert to canonical for DB
       const weightKg = weight ? toKg(parseFloat(weight), weightU) : null
@@ -159,6 +159,12 @@ const AddVitalsScreen: React.FC = () => {
         location: loc ? { lat: loc.lat, lon: loc.lon, accuracy: loc.accuracy ?? null, name: locName ?? null } : null,
       }
 
+      if(!navigator.onLine && user){
+        await queueVisit(user.id,visitData)
+        showToast.success('Saved on this browser. Reconnect to sync before using AI.')
+        router.back()
+        return
+      }
       const { error } = await supabase.from('visits').insert(visitData)
       if (error) {
         showToast.error('Error','Failed to save vitals entry')
@@ -366,6 +372,9 @@ const AddVitalsScreen: React.FC = () => {
         </View>
 
         {/* Actions */}
+        <Button mode="text" onPress={() => setIncludeLocation(!includeLocation)}>
+          {includeLocation ? 'Location enabled · Remove' : 'Include location (optional)'}
+        </Button>
         <View style={styles.actionButtons}>
           <Button
             mode="contained"

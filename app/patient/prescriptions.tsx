@@ -206,69 +206,21 @@ const PrescriptionsScreen: React.FC = () => {
 
   const uploadFile = async (uri: string, fileName: string): Promise<string | null> => {
     try {
-      console.log('Starting upload for:', fileName, 'from URI:', uri)
 
-      const fileExt = fileName.split('.').pop()
-      const filePath = `prescriptions/${patient.id}/${Date.now()}_${fileName}`
 
-      // Method 1: Try ArrayBuffer approach (works better in React Native)
-      try {
-        const response = await fetch(uri)
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`)
-        }
-
-        const arrayBuffer = await response.arrayBuffer()
-        console.log('File converted to ArrayBuffer, size:', arrayBuffer.byteLength)
-
-        const { data, error } = await supabase.storage
-          .from('prescription-files')
-          .upload(filePath, arrayBuffer, {
-            contentType: fileExt === 'pdf' ? 'application/pdf' : 'image/jpeg',
-            upsert: false,
-          })
-
-        if (error) {
-          console.error('Supabase upload error:', error)
-          throw error
-        }
-
-        console.log('Upload successful:', data.path)
-        return data.path
-      } catch (arrayBufferError) {
-        console.log(
-          'ArrayBuffer method failed, trying FormData method:',
-          arrayBufferError,
-        )
-
-        // Method 2: Fallback to FormData approach
-        const formData = new FormData()
-        formData.append('file', {
-          uri: uri,
-          type: fileExt === 'pdf' ? 'application/pdf' : 'image/jpeg',
-          name: fileName,
-        } as any)
-
-        // For FormData, we need to use the REST API directly
-        const uploadUrl = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/prescription-files/${filePath}`
-
-        const uploadResponse = await fetch(uploadUrl, {
-          method: 'POST',
-          body: formData,
-          headers: {
-            Authorization: `Bearer ${process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY}`,
-          },
-        })
-
-        if (!uploadResponse.ok) {
-          const errorText = await uploadResponse.text()
-          console.error('FormData upload error:', errorText)
-          throw new Error(`Upload failed: ${uploadResponse.status}`)
-        }
-
-        console.log('FormData upload successful')
-        return filePath
+      const response = await fetch(uri)
+      if (!response.ok) throw new Error('Cannot read selected file')
+      const blob = await response.blob()
+      const types: Record<string,string> = {
+        'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg','image/webp':'webp',
       }
+      const ext = types[blob.type]
+      if (!ext || blob.size > 10485760) throw new Error('Choose a PDF, PNG, JPEG or WebP up to 10 MB.')
+      const path = `prescriptions/${patient.id}/${crypto.randomUUID()}.${ext}`
+      const {data,error} = await supabase.storage.from('prescription-files')
+        .upload(path,blob,{contentType:blob.type,upsert:false})
+      if(error)throw error
+      return data.path
     } catch (error) {
       console.error('Upload error:', error)
       return null
@@ -277,7 +229,7 @@ const PrescriptionsScreen: React.FC = () => {
 
   const getSignedUrl = async (filePath: string): Promise<string | null> => {
     try {
-      console.log('Attempting to get signed URL for path:', filePath)
+
 
       // First check if file exists
       const { data: fileData, error: listError } = await supabase.storage
@@ -289,7 +241,7 @@ const PrescriptionsScreen: React.FC = () => {
       if (listError) {
         console.error('Error checking file existence:', listError)
       } else {
-        console.log('File search result:', fileData)
+
       }
 
       const { data, error } = await supabase.storage
@@ -302,7 +254,7 @@ const PrescriptionsScreen: React.FC = () => {
         return null
       }
 
-      console.log('Signed URL created successfully:', data.signedUrl)
+
       return data.signedUrl
     } catch (error) {
       console.error('Error getting signed URL:', error)
@@ -495,7 +447,7 @@ const PrescriptionsScreen: React.FC = () => {
                       outlineColor="#E5E7EB"
                       activeOutlineColor="#2196F3"
                       theme={{ colors: { background: '#FFFFFF' } }}
-                      right={<TextInput.Icon icon="pill" iconColor="#2196F3" />}
+                      right={<TextInput.Icon icon="pill" color="#2196F3" />}
                     />
                     {prescriptionName.length === 0 && (
                       <Text style={styles.requiredText}>* Required field</Text>
@@ -518,7 +470,7 @@ const PrescriptionsScreen: React.FC = () => {
                           right={
                             <TextInput.Icon
                               icon="calendar"
-                              iconColor="#2196F3"
+                              color="#2196F3"
                               onPress={openCalendar}
                             />
                           }
@@ -540,7 +492,7 @@ const PrescriptionsScreen: React.FC = () => {
                         outlineColor="#E5E7EB"
                         activeOutlineColor="#2196F3"
                         theme={{ colors: { background: '#FFFFFF' } }}
-                        right={<TextInput.Icon icon="doctor" iconColor="#2196F3" />}
+                        right={<TextInput.Icon icon="doctor" color="#2196F3" />}
                       />
                     </View>
                   </View>
@@ -1067,16 +1019,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#ffffff',
-  },
-  cancelButton: {
-    backgroundColor: '#f8fafc',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-  },
-  cancelButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#6b7280',
   },
   buttonDisabled: {
     opacity: 0.6,

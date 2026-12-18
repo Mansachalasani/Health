@@ -96,7 +96,7 @@ const PatientChatScreen: React.FC = () => {
     const newSessionId = generateSessionId()
     setCurrentSessionId(newSessionId)
     setMessages([]) // Clear current messages
-    console.log('New session started:', newSessionId)
+
     return newSessionId
   }
 
@@ -167,7 +167,7 @@ const PatientChatScreen: React.FC = () => {
     // Generate session ID when component mounts
     const sessionId = generateSessionId()
     setCurrentSessionId(sessionId)
-    console.log('Initial session ID:', sessionId)
+
 
     loadChatHistory()
     loadSessions()
@@ -230,26 +230,17 @@ const PatientChatScreen: React.FC = () => {
       setMessages((prev) => [...prev, tempUserMessage])
 
       // Get conversation history for context
-      const conversationHistory = messages.map((msg) => ({
-        role: msg.role,
-        message: msg.message,
-        timestamp: msg.timestamp,
-      }))
-
-      // Call Gemini chat function with session ID
-      console.log('Sending message with session ID:', currentSessionId)
       const response = await fetch(
-        `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/gemini-chat`,
+        '/api/chat',
         {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY}`,
+            Authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
             patientId: patient.id,
             message: userMessage,
-            conversationHistory,
             sessionId: currentSessionId,
           }),
         },
@@ -260,7 +251,7 @@ const PatientChatScreen: React.FC = () => {
       }
 
       const data = await response.json()
-      console.log(data)
+
       if (data.success) {
         // Reload chat history and sessions
         await loadChatHistory()
@@ -280,11 +271,7 @@ const PatientChatScreen: React.FC = () => {
   }
 
   const clearChat = async () => {
-    showToast.warning(
-      'Clear Chat History',
-      'Are you sure you want to clear all chat messages? This action cannot be undone.',
-    )
-
+    if (!window.confirm("Clear your saved chat history? This cannot be undone.")) return
     try {
       const { error } = await supabase
         .from('chat_messages')
@@ -314,7 +301,7 @@ const PatientChatScreen: React.FC = () => {
   const switchToSession = (sessionId: string) => {
     setCurrentSessionId(sessionId)
     setDrawerVisible(false)
-    console.log('Switched to session:', sessionId)
+
   }
 
   const toggleDrawer = () => {
@@ -491,6 +478,7 @@ const PatientChatScreen: React.FC = () => {
                   right={
                     <TextInput.Icon
                       icon="send"
+                      accessibilityLabel="Send message"
                       onPress={sendMessage}
                       disabled={!inputText.trim() || loading}
                     />
@@ -544,7 +532,7 @@ const PatientChatScreen: React.FC = () => {
                     onPress={(e) => {
                      toggleDrawer()
                       switchToSession(session.session_id);
-               console.log(drawerVisible,'drawwwwww')
+
                     }}
                   >
                     <View style={styles.sessionInfo}>

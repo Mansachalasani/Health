@@ -188,7 +188,7 @@ const DoctorEditVisitScreen: React.FC = () => {
       const { error } = await supabase
         .from('visits')
         .update(payload)
-        .eq('id', visit.id)
+        .eq('id', visit.id).select('id').single()
       if (error) {
         showToast.error('Failed to update visit', 'Error')
         console.error('update visit error', error)

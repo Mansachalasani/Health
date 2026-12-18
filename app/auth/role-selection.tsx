@@ -33,12 +33,6 @@ const RoleSelectionScreen: React.FC = () => {
       description: 'Create organization, manage doctors, and oversee patient care',
       icon: 'business',
     },
-    {
-      id: 'admin',
-      title: 'Administrator',
-      description: 'Manage users, oversee system operations, and view analytics',
-      icon: 'admin-panel-settings'
-   }
   ]
 
   return (
@@ -51,7 +45,7 @@ const RoleSelectionScreen: React.FC = () => {
           <View style={styles.iconContainer}>
             <MaterialIcons name="local-hospital" size={48} color="#4285F4" />
           </View>
-          <Text style={styles.titleText}>Welcome to DrAi</Text>
+          <Text style={styles.titleText}>Welcome to HealthBridge AI</Text>
           <Text style={styles.subText}>Choose your role to get started</Text>
         </View>
 

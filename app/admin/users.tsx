@@ -1,3 +1,4 @@
+import { registerMember } from '../../lib/supabase'
 
 // import React, { useCallback, useEffect, useMemo, useState } from 'react';
 // import { View, StyleSheet, FlatList, RefreshControl, ScrollView } from 'react-native';
@@ -1526,15 +1527,8 @@ export default function AdminUsersScreen() {
 
   // Call the edge function to create user
   const callCreateUserFunction = async (userData: any, orgId?: string) => {
-    const { data, error } = await supabase.functions.invoke('create-user', {
-      body: {
-        email: userData.email,
-        password: userData.password,
-        userData: userData,
-        orgId: orgId
-      }
-    });
-
+    const {email,password,...profile} = userData
+    const {data,error} = await registerMember(email,password,profile,orgId)
     if (error) throw error;
     return data;
   };
@@ -1658,7 +1652,7 @@ export default function AdminUsersScreen() {
       if (adminMappings && adminMappings.length > 0) {
         const adminIds = adminMappings.map((a) => a.user_id);
         const { data, error } = await supabase
-          .from('field_doctors') // org_admins are regular users
+          .from('admins')
           .select('*')
           .in('auth_user_id', adminIds);
   

@@ -154,6 +154,8 @@ export interface VisitLocation {
 }
 
 export interface Visit {
+  urgency_level?: string
+  confidence_level?: string
   id: string
   patient_id: string
   doctor_id: string
@@ -325,4 +327,18 @@ export const getVisitShortLocation = (visit: Visit): string | null => {
     return `${loc.lat.toFixed(3)}, ${loc.lon.toFixed(3)}`
   }
   return null
+}
+
+export async function registerMember(email:string,password:string,profile:Record<string,any>,org?:string|string[]) {
+  const data = {...profile}
+  if (org) {
+    const invite = await supabase.rpc('invite_member',{o:Array.isArray(org)?org[0]:org,e:email,k:profile.role})
+    if (invite.error) return {data:null,error:invite.error}
+    data.invite = invite.data
+  }
+  // Registration must not replace an existing clinician's session.
+  const isolated = createClient(supabaseUrl,supabaseAnonKey,{auth:{
+    persistSession:false, autoRefreshToken:false,detectSessionInUrl:false, storageKey:'hb-enrollment'
+  }})
+  return isolated.auth.signUp({email,password,options:{data,emailRedirectTo:window.location.origin}})
 }

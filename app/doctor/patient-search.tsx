@@ -42,13 +42,13 @@ const PatientSearchScreen: React.FC = () => {
 
       const {data:orgs, error: orgError } = await supabase.from('org_user_mapping').select('org_id').eq('user_id', doctor.auth_user_id)
       const orgIds=orgs?.map(o=>o.org_id) || []
-console.log(orgIds,'dddd')
+
       if (orgError) throw orgError;
 
       const { data: patientMappings, error: patientMapError } = await supabase
       .from('org_user_mapping')
       .select('user_id')
-      .in('org_id', orgIds) 
+      .in('org_id', orgIds)
       .eq('role', 'patient');
 
     if (patientMapError) throw patientMapError;
@@ -105,21 +105,21 @@ console.log(orgIds,'dddd')
   }
 
   const handleStartDiagnosis = (patient: Patient) => {
-    const patientParam = encodeURIComponent(JSON.stringify(patient))
+    const patientParam = encodeURIComponent(JSON.stringify({id: patient.id}))
     router.push(`/doctor/visit-form?patient=${patientParam}`)
   }
 
   // NEW: direct navigations to patient screens
   const goTrends = (patient: Patient) => {
-    const p = encodeURIComponent(JSON.stringify(patient))
+    const p = encodeURIComponent(JSON.stringify({id: patient.id}))
     router.push(`/doctor/patient-details?patient=${p}&view=trends`)
   }
   const goHistory = (patient: Patient) => {
-    const p = encodeURIComponent(JSON.stringify(patient))
+    const p = encodeURIComponent(JSON.stringify({id: patient.id}))
     router.push(`/doctor/patient-details?patient=${p}&view=history`)
   }
   const goProfile = (patient: Patient) => {
-    const p = encodeURIComponent(JSON.stringify(patient))
+    const p = encodeURIComponent(JSON.stringify({id: patient.id}))
     router.push(`/doctor/patient-details?patient=${p}&view=profile`)
   }
 
@@ -333,7 +333,7 @@ console.log(orgIds,'dddd')
                       <MaterialIcons name="medical-services" size={18} color="#FFFFFF" />
                     )}
                   >
-                    Start Diagnosis
+                    Start visit
                   </Button>
                 </View>
 

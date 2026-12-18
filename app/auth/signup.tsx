@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import CleanTextInput from '~/components/input/cleanTextInput'
 import { showToast } from '../../utils/toast'
-import { supabase } from '~/lib/supabase'
+import { registerMember } from '~/lib/supabase'
 
 const { width } = Dimensions.get('window')
 
@@ -25,7 +25,7 @@ const SignUpScreen: React.FC = () => {
   }>()
   const returnTo = typeof returnToParam === 'string' ? returnToParam : undefined
   const launchedByDoctor = as === 'doctor'
-  console.log(launchedByDoctor)
+
 
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -95,8 +95,8 @@ const SignUpScreen: React.FC = () => {
 
     // Role-specific validation
     if (role === 'patient') {
-      if (!age || isNaN(parseInt(age)) || parseInt(age) < 1 || parseInt(age) > 150) {
-        showToast.validationError('Please enter a valid age (1-150)')
+      if (!age || !/^\d+$/.test(age) || parseInt(age) < 1 || parseInt(age) > 130) {
+        showToast.validationError('Please enter a valid age (1-130)')
         return false
       }
     }
@@ -146,68 +146,6 @@ const SignUpScreen: React.FC = () => {
     return true
   }
 
-  const createOrganization = async (orgData: any) => {
-    try {
-      const { data, error } = await supabase
-      .from('organizations')
-      .insert(orgData)
-      .select()
-      .single();
-
-    if (error) throw error;
-
-      return { data, error: null }
-    } catch (error) {
-      console.error('Organization creation error:', error)
-      return {
-        error: {
-          message: error instanceof Error ? error.message : 'Network error occurred',
-        },
-      }
-    }
-  }
-
-  const createUserWithEdgeFunction = async (
-    email: string,
-    password: string,
-    userData: any,
-    orgId?: string,
-  ) => {
-    try {
-      const response = await fetch(
-        `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/create-user`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY}`,
-          },
-          body: JSON.stringify({
-            email,
-            password,
-            userData,
-            orgId,
-          }),
-        },
-      )
-
-      const result = await response.json()
-
-      if (!response.ok) {
-        return { error: result.error || { message: 'Failed to create user' } }
-      }
-
-      return { data: result, error: null }
-    } catch (error) {
-      console.error('Edge function call error:', error)
-      return {
-        error: {
-          message: error instanceof Error ? error.message : 'Network error occurred',
-        },
-      }
-    }
-  }
-
   const handleSignUp = async () => {
     if (!validateForm()) return
 
@@ -241,62 +179,9 @@ const SignUpScreen: React.FC = () => {
         userData.permissions = []
       }
 
-      console.log('Signup attempt:', { email: email.trim(), role, userData })
-
-      let finalOrgId = orgId || null // Use provided orgId or null
-      
-      // Step 1: Create organization if role is 'organization'
-      if (role === 'organization') {
-        const orgData = {
-          name: orgName.trim(),
-          address: orgAddress.trim(),
-          phone: orgPhone.trim(),
-          type:"1"
-         
-        }
-        
-        const { error: orgError, data: orgResult } = await createOrganization(orgData)
-        
-        if (orgError) {
-          console.error('Organization creation error:', orgError)
-          showToast.error(orgError.message || 'Failed to create organization')
-          return
-        }
-        
-        finalOrgId = orgResult.id
-        console.log('Organization created successfully:', finalOrgId)
-      }
-      if(role=== 'field_doctor'){
-        const orgData = {
-          name: name.trim(),
-          // address: orgAddress.trim(),
-          phone: phone.trim(),
-          type:"2"
-         
-        }
-        
-        const { error: orgError, data: orgResult } = await createOrganization(orgData)
-        
-        if (orgError) {
-          console.error('Organization creation error for for doctor:', orgError)
-          showToast.error(orgError.message || 'Failed to create organization')
-          return
-        }
-        
-        finalOrgId = orgResult.id
-        console.log('Organization created successfully:', finalOrgId)
-
-      }
-
-
-      // Step 2: Call the edge function to create user (and add to org if orgId exists)
-      const { error, data } = await createUserWithEdgeFunction(
-        email.trim().toLowerCase(),
-        password,
-        userData,
-        finalOrgId,
-      )
-
+      if (role === 'organization') Object.assign(userData,{orgName,orgAddress,orgPhone,orgEmail})
+      const finalOrgId = launchedByDoctor ? orgId : undefined
+      const {error,data} = await registerMember(email.trim().toLowerCase(), password, userData, finalOrgId)
       if (error) {
         console.error('Signup error:', error)
 
@@ -320,14 +205,14 @@ const SignUpScreen: React.FC = () => {
           showToast.error(error.message || 'Account creation failed')
         }
       } else {
-        console.log('User created successfully:', data)
+
 
         // ⭐ Success flow - no need to sign out since user was never logged in
         if (launchedByDoctor) {
-          console.log('Patient account created by doctor', { orgId: finalOrgId })
-          const message = finalOrgId 
-            ? 'Patient account created successfully and assigned to organization. They can now sign in from the patient app.'
-            : 'Patient account created successfully. They can now sign in from the patient app.'
+
+          const message = finalOrgId
+            ? 'Patient account created successfully and assigned to organization. They must confirm their email before signing in.'
+            : 'Patient account created successfully. They must confirm their email before signing in.'
           showToast.success(
             message,
             'Account Created',
@@ -335,7 +220,7 @@ const SignUpScreen: React.FC = () => {
           )
         } else {
           showToast.success(
-            'Account created successfully! You can now sign in with your credentials.',
+            'Check your email to confirm your account before signing in.',
             'Welcome!',
             () => router.push('/auth/login'),
           )
@@ -425,7 +310,7 @@ const SignUpScreen: React.FC = () => {
             <TextInput.Icon
               icon={showPassword ? 'eye-off' : 'eye'}
               onPress={() => setShowPassword(!showPassword)}
-              iconColor="#999999"
+              color="#999999"
             />
           }
         />

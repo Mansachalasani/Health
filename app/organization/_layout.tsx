@@ -12,11 +12,12 @@ export default function OrganizationLayout() {
   const ready = useMemo(() => !loading && user !== null && userRole !== null, [loading, user, userRole])
 
   useEffect(() => {
-    if (!ready) return
+    if (loading) return
+    if (!ready) { router.replace('/auth/login'); return }
     if (userRole!.role !== 'org_admin') {
       router.replace('/auth/role-selection')
     }
-  }, [ready, userRole, router])
+  }, [ready, loading, userRole, router])
 
   if (!ready) return null
   if (userRole!.role !== 'org_admin') return null

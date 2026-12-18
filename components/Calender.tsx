@@ -33,11 +33,11 @@ const CalendarPicker: React.FC<CalendarPickerProps> = ({
     "December",
   ];
 
-  const getDaysInMonth = (date) => {
+  const getDaysInMonth = (date: Date) => {
     return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
   };
 
-  const getFirstDayOfMonth = (date) => {
+  const getFirstDayOfMonth = (date: Date) => {
     return new Date(date.getFullYear(), date.getMonth(), 1).getDay();
   };
 
@@ -59,7 +59,7 @@ const CalendarPicker: React.FC<CalendarPickerProps> = ({
     return days;
   };
 
-  const isToday = (day) => {
+  const isToday = (day: number) => {
     const today = new Date();
     return (
       day === today.getDate() &&
@@ -68,7 +68,7 @@ const CalendarPicker: React.FC<CalendarPickerProps> = ({
     );
   };
 
-  const isSelected = (day) => {
+  const isSelected = (day: number) => {
     return (
       day === selected.getDate() &&
       currentMonth.getMonth() === selected.getMonth() &&
@@ -76,7 +76,7 @@ const CalendarPicker: React.FC<CalendarPickerProps> = ({
     );
   };
 
-  const isFutureDate = (day) => {
+  const isFutureDate = (day: number) => {
     const today = new Date();
     const dateToCheck = new Date(
       currentMonth.getFullYear(),
@@ -86,7 +86,7 @@ const CalendarPicker: React.FC<CalendarPickerProps> = ({
     return dateToCheck > today;
   };
 
-  const handleDatePress = (day) => {
+  const handleDatePress = (day: number) => {
     if (isFutureDate(day)) return;
 
     const newDate = new Date(
@@ -102,7 +102,7 @@ const CalendarPicker: React.FC<CalendarPickerProps> = ({
     onClose();
   };
 
-  const navigateMonth = (direction) => {
+  const navigateMonth = (direction: number) => {
     setCurrentMonth((prev) => {
       const newMonth = new Date(prev);
       newMonth.setMonth(prev.getMonth() + direction);
@@ -152,7 +152,7 @@ const CalendarPicker: React.FC<CalendarPickerProps> = ({
             </View>
 
             <View style={styles.daysContainer}>
-              {generateCalendarDays().map((day, index) => (
+              {generateCalendarDays().map((day, index) => day === null ? <View key={index} style={styles.dayCell} /> : (
                 <TouchableOpacity
                   key={index}
                   style={[

@@ -43,7 +43,7 @@ const VisitDetailsModal: React.FC<VisitDetailsModalProps> = ({
   }
 
   const getVitalStatus = (
-    value: number | null,
+    value: number | null | undefined,
     normalRange: { min?: number; max?: number },
     unit: string,
   ) => {
@@ -59,7 +59,7 @@ const VisitDetailsModal: React.FC<VisitDetailsModalProps> = ({
 
   const renderVitalCard = (
     title: string,
-    value: number | null,
+    value: number | null | undefined,
     unit: string,
     icon: string,
     normalRange: { min?: number; max?: number },
@@ -84,7 +84,7 @@ const VisitDetailsModal: React.FC<VisitDetailsModalProps> = ({
     )
   }
 
-  const renderInfoSection = (title: string, content: string | null, icon: string) => {
+  const renderInfoSection = (title: string, content: string | null | undefined, icon: string) => {
     if (!content) return null
 
     return (
@@ -270,7 +270,7 @@ const VisitDetailsModal: React.FC<VisitDetailsModalProps> = ({
 }
 
 const index: React.FC = () => {
-  console.log('🏠 DoctorHomeScreen rendered')
+
 
   const { userProfile, user, loading } = useAuth()
   const router = useRouter()
@@ -294,25 +294,21 @@ const index: React.FC = () => {
 
   const doctor = userProfile as FieldDoctor
 
-  console.log('👨‍⚕️ Doctor data:', {
-    hasDoctor: !!doctor,
-    doctorName: doctor?.name,
-    hasUser: !!user,
-  })
+
 
   useEffect(() => {
-    console.log('🔄 useEffect triggered, loading dashboard data')
+
     loadDashboardData()
   }, [doctor?.id])
 
   const loadDashboardData = async () => {
     if (!doctor?.id) {
-      console.log('⚠️ No doctor ID, skipping data load')
+
       setLoading1(false)
       return
     }
 
-    console.log('📊 Loading dashboard data for doctor:', doctor.id)
+
 
     try {
       // Get recent visits
@@ -331,7 +327,7 @@ const index: React.FC = () => {
       if (visitsError) {
         console.error('❌ Error loading visits:', visitsError)
       } else {
-        console.log('✅ Recent visits loaded:', visits?.length || 0)
+
         setRecentVisits(visits || [])
       }
 
@@ -360,7 +356,7 @@ const index: React.FC = () => {
       if (todayError) {
         console.error('❌ Error loading today visits:', todayError)
       } else {
-        console.log("✅ Today's visits loaded:", todayData?.length || 0)
+
         setTodayVisits(todayData || [])
       }
 
@@ -387,7 +383,7 @@ const index: React.FC = () => {
           visitsThisWeek: weekVisits?.length || 0,
           visitsToday: todayData?.length || 0,
         }
-        console.log('📈 Stats loaded:', newStats)
+
         setStats(newStats)
       }
     } catch (error) {
@@ -399,7 +395,7 @@ const index: React.FC = () => {
   }
 
   const onRefresh = () => {
-    console.log('🔄 Refreshing dashboard data')
+
     setRefreshing(true)
     loadDashboardData()
   }

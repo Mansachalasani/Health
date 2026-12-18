@@ -156,7 +156,7 @@ const HealthTrendsComponent: React.FC<HealthTrendsProps> = ({
       return `${date.getMonth() + 1}/${date.getDate()}`;
     });
 
-    let datasets = [];
+    let datasets: { data: number[]; color: (opacity?: number) => string; strokeWidth: number }[] = [];
 
     switch (vital) {
       case "weight":
