@@ -35,3 +35,9 @@ yarn-error.*
 
 # typescript
 *.tsbuildinfo
+
+models/
+.venv/
+__pycache__/
+supabase/.temp/
+demoCreds.txt

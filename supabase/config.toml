@@ -17,17 +17,12 @@ enable_signup = true
 [auth.email]
 enable_signup = true
 double_confirm_changes = true
-enable_confirmations = false
+enable_confirmations = true
 
 [db]
 port = 54322
 shadow_port = 54320
 major_version = 15
-
-[functions]
-# Changed from "verify_jwt = false" to proper map structure
-[functions.verify_jwt]
-enabled = false
 
 [storage]
 enabled = true
@@ -35,7 +30,7 @@ file_size_limit = "50MiB"
 
 # Edge runtime configuration (port is not configurable)
 [edge_runtime]
-enabled = true
+enabled = false
 
 [analytics]
 enabled = false
